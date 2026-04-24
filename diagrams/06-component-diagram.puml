@@ -5,49 +5,133 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam defaultFontSize 10
 
-package "Client (JavaFX)" {
-  [GUI Screens]
-  [Navigation Controller]
-  [API Service]
-  [Models]
+package "JavaFX Client (gui/)" {
+  [App\n(JavaFX entry point)] as App
+  [MainNavigationController] as Nav
+  [Screen Controllers\n(Login, Movies, Halls,\nSessions, Tickets, Analytics)] as Screens
+  [ApiClient\n(java.net.http.HttpClient\n+ JSESSIONID cookie)] as ApiClient
+  [DTOs / Models] as GUIModels
+  [ConfigLoader\n(application.properties)] as Config
+
+  App --> Nav
+  Nav --> Screens
+  Screens --> ApiClient
+  Screens --> GUIModels
+  ApiClient --> Config
 }
 
-package "Server (Spring Boot)" {
-  [REST Controllers]
-  [Use Cases]
-  [Validators]
-  [Repositories]
-  [Entities]
-  [Security]
+package "Spring Boot API (api/)" {
+  package "API Layer" {
+    [AuthController\n/api/auth] as AuthCtrl
+    [UserManagementController\n/api/users] as UserCtrl
+    [MoviesController\n/api/movies] as MovieCtrl
+    [HallsController\n/api/halls] as HallCtrl
+    [SessionsController\n/api/sessions] as SessCtrl
+    [TicketsController\n/api/tickets] as TickCtrl
+    [AnalyticsController\n/api/analytics] as AnalCtrl
+  }
+
+  package "Security" {
+    [AuthenticationSetup\n(SecurityFilterChain\n+ BCrypt)] as AuthSetup
+    [SecurityUserDetailsProvider\n(UserDetailsService)] as UDS
+  }
+
+  package "Business Logic (UseCases)" {
+    [AuthenticateUserUseCase] as AuthUC
+    [ManageUsersUseCase] as UserUC
+    [ManageMoviesUseCase] as MovieUC
+    [ManageHallsUseCase] as HallUC
+    [ManageSessionsUseCase] as SessUC
+    [ManageTicketsUseCase] as TickUC
+    [AnalyticsUseCase] as AnalUC
+  }
+
+  package "Validation (Strategy Pattern)" {
+    [ValidationContext] as ValCtx
+    [UserValidationStrategy] as ValUser
+    [SessionValidationStrategy] as ValSess
+    [TicketValidationStrategy] as ValTick
+  }
+
+  package "Data Access (Repositories)" {
+    [UserRepository] as UserRepo
+    [MovieRepository] as MovieRepo
+    [HallRepository] as HallRepo
+    [SessionRepository] as SessRepo
+    [TicketRepository] as TickRepo
+  }
+
+  [EntityConverter\n(Entity <-> DTO)] as Converter
 }
 
-database "SQL Server" {
-  [users]
-  [movies]
-  [halls]
-  [sessions]
-  [tickets]
+database "SQL Server 2022\n(Docker)" as DB {
+  [cinema_db]
 }
 
-cloud "HTTP/REST" as http
+' Client -> Server
+ApiClient -down-> AuthCtrl : HTTP/REST\nport 8084
+ApiClient -down-> UserCtrl
+ApiClient -down-> MovieCtrl
+ApiClient -down-> HallCtrl
+ApiClient -down-> SessCtrl
+ApiClient -down-> TickCtrl
+ApiClient -down-> AnalCtrl
 
-[GUI Screens] --> [Navigation Controller]
-[GUI Screens] --> [API Service]
-[GUI Screens] --> [Models]
-[API Service] --> http
+' Security
+AuthCtrl --> AuthUC
+AuthCtrl --> AuthSetup
+AuthSetup --> UDS
+UDS --> UserRepo
 
-http --> [REST Controllers]
+' Controllers -> UseCases
+UserCtrl --> UserUC
+MovieCtrl --> MovieUC
+HallCtrl --> HallUC
+SessCtrl --> SessUC
+TickCtrl --> TickUC
+AnalCtrl --> AnalUC
 
-[REST Controllers] --> [Security]
-[REST Controllers] --> [Use Cases]
-[Use Cases] --> [Validators]
-[Use Cases] --> [Repositories]
-[Repositories] --> [Entities]
+' UseCases -> Validation
+UserUC --> ValCtx
+SessUC --> ValCtx
+TickUC --> ValCtx
+ValCtx --> ValUser
+ValCtx --> ValSess
+ValCtx --> ValTick
 
-[Entities] --> [users]
-[Entities] --> [movies]
-[Entities] --> [halls]
-[Entities] --> [sessions]
-[Entities] --> [tickets]
+' UseCases -> Repositories
+UserUC --> UserRepo
+MovieUC --> MovieRepo
+MovieUC --> SessRepo
+MovieUC --> TickRepo
+HallUC --> HallRepo
+HallUC --> SessRepo
+HallUC --> TickRepo
+SessUC --> SessRepo
+SessUC --> MovieRepo
+SessUC --> HallRepo
+SessUC --> TickRepo
+TickUC --> TickRepo
+TickUC --> SessRepo
+TickUC --> UserRepo
+AnalUC --> TickRepo
+AnalUC --> SessRepo
+AnalUC --> HallRepo
+AnalUC --> MovieRepo
+AnalUC --> UserRepo
+
+' UseCases -> Converter
+UserUC --> Converter
+MovieUC --> Converter
+HallUC --> Converter
+SessUC --> Converter
+TickUC --> Converter
+
+' Repositories -> DB
+UserRepo -down-> DB : JDBC\nport 1433
+MovieRepo -down-> DB
+HallRepo -down-> DB
+SessRepo -down-> DB
+TickRepo -down-> DB
 
 @enduml

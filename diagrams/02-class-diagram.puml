@@ -5,19 +5,29 @@ skinparam shadowing false
 skinparam classAttributeIconSize 0
 skinparam defaultFontSize 10
 
+' ========== ENUMS ==========
+
 enum Role {
   ADMIN
   CASHIER
   CLIENT
+  --
+  - value: String
+  + getValue(): String
 }
 
 enum TicketStatus {
   BOOKED
   PAID
   CANCELLED
+  --
+  - displayName: String
+  + getDisplayName(): String
 }
 
-class User {
+' ========== ENTITIES ==========
+
+class User <<Entity>> {
   - id: UUID
   - username: String
   - password: String
@@ -29,42 +39,39 @@ class User {
   - createdAt: LocalDateTime
   - updatedAt: LocalDateTime
   --
-  + getters/setters()
+  + preUpdate(): void
 }
 
-class Movie {
+class Movie <<Entity>> {
   - id: UUID
   - title: String
   - duration: int
-  --
-  + getters/setters()
 }
 
-class Hall {
+class Hall <<Entity>> {
   - id: UUID
   - name: String
-  - rows: int
+  - rowCount: int
   - seatsPerRow: int
   --
-  + getters/setters()
   + getTotalSeats(): int
 }
 
-class Session {
+class Session <<Entity>> {
   - id: UUID
   - hall: Hall
   - movie: Movie
   - startTime: LocalDateTime
   - ticketPrice: BigDecimal
   --
-  + getters/setters()
   + getEndTime(): LocalDateTime
 }
 
-class Ticket {
+class Ticket <<Entity>> {
   - id: UUID
   - session: Session
   - user: User
+  - soldBy: User
   - clientName: String
   - clientPhone: String
   - seatRow: int
@@ -73,10 +80,13 @@ class Ticket {
   - createdAt: LocalDateTime
   - updatedAt: LocalDateTime
   --
-  + getters/setters()
+  + getSeatLabel(): String
+  + preUpdate(): void
 }
 
-interface ValidationStrategy<T> {
+' ========== VALIDATORS (Strategy Pattern) ==========
+
+interface ValidationStrategy<T> <<interface>> {
   + validate(entity: T): void
   + supports(entity: Object): boolean
 }
@@ -85,42 +95,84 @@ class ValidationContext {
   - strategies: List<ValidationStrategy<?>>
   --
   + validate(entity: T): void
+  + validateWith(entity: T, strategy: ValidationStrategy<T>): void
 }
 
 class UserValidationStrategy {
   + validate(user: User): void
+  + supports(entity: Object): boolean
 }
 
 class SessionValidationStrategy {
   + validate(session: Session): void
+  + supports(entity: Object): boolean
 }
 
 class TicketValidationStrategy {
   + validate(ticket: Ticket): void
+  + supports(entity: Object): boolean
+}
+
+' ========== USE CASES ==========
+
+class AuthenticateUserUseCase {
+  - userRepository: UserRepository
+  - passwordEncoder: PasswordEncoder
+  --
+  + authenticate(username, password): Optional<User>
+}
+
+class ManageUsersUseCase {
+  - userRepository: UserRepository
+  - passwordEncoder: PasswordEncoder
+  - validationContext: ValidationContext
+  - entityConverter: EntityConverter
+  --
+  + getAllActiveUsers(): List<UserDto>
+  + createUser(...): UserDto
+  + updateUser(id, ...): UserDto
+  + changeUserPassword(id, newPassword): UserDto
+  + getActiveClients(search): List<UserDto>
+  + deleteUser(id): void
 }
 
 class ManageMoviesUseCase {
   - movieRepository: MovieRepository
   - sessionRepository: SessionRepository
   - ticketRepository: TicketRepository
+  - entityConverter: EntityConverter
   --
   + getAllMovies(): List<MovieDto>
   + createMovie(title, duration): MovieDto
-  + updateMovie(id, ...): MovieDto
+  + updateMovie(id, title, duration): MovieDto
   + deleteMovie(id): void
+}
+
+class ManageHallsUseCase {
+  - hallRepository: HallRepository
+  - sessionRepository: SessionRepository
+  - ticketRepository: TicketRepository
+  - entityConverter: EntityConverter
+  --
+  + getAllHalls(): List<HallDto>
+  + createHall(name, rows, seatsPerRow): HallDto
+  + updateHall(id, ...): HallDto
+  + deleteHall(id): void
 }
 
 class ManageSessionsUseCase {
   - sessionRepository: SessionRepository
   - hallRepository: HallRepository
   - movieRepository: MovieRepository
+  - ticketRepository: TicketRepository
   - validationContext: ValidationContext
+  - entityConverter: EntityConverter
   --
   + getAllSessions(): List<SessionDto>
-  + createSession(...): SessionDto
-  + updateSession(...): SessionDto
+  + createSession(movieId, hallId, startTime, price): SessionDto
+  + updateSession(id, ...): SessionDto
   + deleteSession(id): void
-  - checkTimeConflicts(...): void
+  - checkTimeConflicts(hallId, startTime, duration, excludeId): void
 }
 
 class ManageTicketsUseCase {
@@ -128,12 +180,16 @@ class ManageTicketsUseCase {
   - sessionRepository: SessionRepository
   - userRepository: UserRepository
   - validationContext: ValidationContext
+  - entityConverter: EntityConverter
   --
   + getAllTickets(): List<TicketDto>
-  + createTicket(..., username): TicketDto
+  + getTicketsBySession(sessionId): List<TicketDto>
+  + createTicket(sessionId, clientUserId, seatRow, seatNumber, status, operator): TicketDto
+  + updateTicketStatus(id, status, username): TicketDto
+  + payTicket(ticketId, username, cardLastFour): Map
+  + deleteTicket(id): void
   + getTicketsByUsername(username): List<TicketDto>
-  + updateTicketStatus(id, status): TicketDto
-  + getOccupiedSeats(sessionId): List<String>
+  + getOccupiedSeats(sessionId): List<TicketDto>
 }
 
 class AnalyticsUseCase {
@@ -144,24 +200,33 @@ class AnalyticsUseCase {
   - userRepository: UserRepository
   --
   + getAdminDashboard(start, end): Map
-  + getCashierShiftStats(start, end): Map
+  + getCashierShiftStats(start, end, username): Map
   + getClientStats(username): Map
 }
 
+' ========== RELATIONSHIPS ==========
+
+' Entity relationships
 User "1" *-- "1" Role
 Ticket "1" *-- "1" TicketStatus
 
-Movie "1" <-- "0..*" Session
-Hall "1" <-- "0..*" Session
-Session "1" <-- "0..*" Ticket
-User "0..1" <-- "0..*" Ticket
+Movie "1" <-- "0..*" Session : movie
+Hall "1" <-- "0..*" Session : hall
+Session "1" <-- "0..*" Ticket : session
+User "0..1" <-- "0..*" Ticket : user (owner)
+User "0..1" <-- "0..*" Ticket : soldBy (cashier)
 
+' Validator pattern
 ValidationContext o--> "0..*" ValidationStrategy
 UserValidationStrategy ..|> ValidationStrategy
 SessionValidationStrategy ..|> ValidationStrategy
 TicketValidationStrategy ..|> ValidationStrategy
 
+' UseCase dependencies
+ManageUsersUseCase ..> User
+ManageUsersUseCase ..> ValidationContext
 ManageMoviesUseCase ..> Movie
+ManageHallsUseCase ..> Hall
 ManageSessionsUseCase ..> Session
 ManageSessionsUseCase ..> Movie
 ManageSessionsUseCase ..> Hall

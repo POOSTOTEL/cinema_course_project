@@ -7,119 +7,102 @@ skinparam sequenceMessageAlign center
 skinparam defaultFontSize 10
 
 actor "Кассир" as cashier
-participant "GUI" as gui
-participant "ApiService" as api
-participant "Controller" as ctrl
-participant "UseCase" as uc
-participant "Repository" as repo
-database "Database" as db
+participant "JavaFX GUI" as gui
+participant "ApiClient" as api
+participant "TicketsController" as ctrl
+participant "ManageTicketsUseCase" as uc
+participant "TicketRepository" as repo
+database "SQL Server" as db
 
 cashier -> gui : Открывает экран продажи
 activate gui
 
-gui -> api : getAllMovies()
+gui -> api : GET /api/sessions
 activate api
-api -> ctrl : GET /api/movies
-activate ctrl
-ctrl --> api : List<MovieDto>
-deactivate ctrl
-api --> gui : List<Movie>
-deactivate api
-
-cashier -> gui : Выбирает фильм
-
-gui -> api : getAllSessions()
-activate api
-api -> ctrl : GET /api/sessions
-activate ctrl
-ctrl --> api : List<SessionDto>
-deactivate ctrl
-api --> gui : List<Session>
+api --> gui : List<SessionDto>
 deactivate api
 
 cashier -> gui : Выбирает сеанс
 
-gui -> api : getOccupiedSeats(sessionId)
+gui -> api : GET /api/tickets/occupied-seats/{sessionId}
 activate api
-api -> ctrl : GET /api/tickets/occupied-seats/{id}
+api -> ctrl : getOccupiedSeats(sessionId)
 activate ctrl
 ctrl -> uc : getOccupiedSeats(sessionId)
 activate uc
-uc -> repo : findBySessionId(sessionId)
+uc -> repo : findActiveTicketsBySessionId(sessionId)
 activate repo
-repo -> db : SELECT * FROM tickets
+repo -> db : SELECT ... WHERE status != 'CANCELLED'
 db --> repo : List<Ticket>
-deactivate db
-repo --> uc : List<Ticket>
 deactivate repo
-uc --> ctrl : List<String>
+uc --> ctrl : List<TicketDto>
 deactivate uc
-ctrl --> api : List<String>
+ctrl --> api : HTTP 200 + List<TicketDto>
 deactivate ctrl
-api --> gui : List<String>
+api --> gui : Занятые места
 deactivate api
 
-gui -> gui : Генерирует карту мест
+gui -> gui : Генерирует карту зала\n(зелёный=свободно, красный=занято)
 
 cashier -> gui : Выбирает место
-cashier -> gui : Вводит данные клиента
+cashier -> gui : Выбирает клиента из списка
 
-gui -> gui : Валидация формы
-
-cashier -> gui : Создать билет
-
-gui -> api : createTicket(...)
+gui -> api : GET /api/users/clients?search=...
 activate api
-api -> ctrl : POST /api/tickets
+api --> gui : List<UserDto>
+deactivate api
+
+cashier -> gui : Подтверждает создание
+
+gui -> api : POST /api/tickets
+activate api
+api -> ctrl : createTicket(request, principal)
 activate ctrl
 
-ctrl -> ctrl : @PreAuthorize
+ctrl -> ctrl : @PreAuthorize(ADMIN|CASHIER|CLIENT)
 
-ctrl -> uc : createTicket(request)
+ctrl -> uc : createTicket(sessionId, clientUserId,\nseatRow, seatNumber, status, operatorUsername)
 activate uc
 
-uc -> repo : findBySessionId(sessionId)
+uc -> repo : findById(sessionId)
 activate repo
-repo -> db : SELECT
-db --> repo : Session
 repo --> uc : Session
 deactivate repo
 
-uc -> uc : validate(ticket)
-
-uc -> repo : findBySessionAndSeat(...)
+uc -> repo : isSeatOccupied(sessionId, seatRow, seatNumber)
 activate repo
-repo -> db : SELECT
-db --> repo : Optional<Ticket>
-repo --> uc : Optional.empty()
+repo -> db : SELECT COUNT > 0 WHERE status != CANCELLED
+db --> repo : boolean
 deactivate repo
 
 alt Место свободно
+  uc -> uc : validationContext.validate(ticket)
+  uc -> uc : setSoldBy(operator) // кассир/админ
   uc -> repo : save(ticket)
   activate repo
-  repo -> db : INSERT
+  repo -> db : INSERT INTO tickets
   db --> repo : Ticket
   repo --> uc : Ticket
   deactivate repo
-  
+
   uc --> ctrl : TicketDto
   deactivate uc
-  ctrl --> api : HTTP 200
+  ctrl --> api : HTTP 201 Created
   deactivate ctrl
-  api --> gui : Ticket
+  api --> gui : TicketDto
   deactivate api
-  
-  gui --> cashier : Успех
-  
+
+  gui --> cashier : Билет создан
+
 else Место занято
-  uc --> ctrl : Exception
+  uc --> ctrl : IllegalArgumentException\n"Место X-Y уже занято"
   deactivate uc
-  ctrl --> api : HTTP 400
+  ctrl --> api : HTTP 400 + ErrorResponse
   deactivate ctrl
-  api --> gui : Error
+  api --> gui : Ошибка
   deactivate api
-  
-  gui --> cashier : Ошибка
+
+  gui --> cashier : Показывает ошибку
 end
 
 deactivate gui

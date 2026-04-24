@@ -5,57 +5,82 @@ skinparam shadowing false
 skinparam defaultFontSize 11
 
 actor "Администратор" as Admin
-participant "GUI" as GUI
+actor "Кассир" as Cashier
+actor "Клиент" as Client
+participant "JavaFX GUI" as GUI
 participant "AnalyticsController" as AC
 participant "AnalyticsUseCase" as AU
 participant "TicketRepository" as TR
 participant "SessionRepository" as SR
 participant "HallRepository" as HR
+participant "MovieRepository" as MR
+participant "UserRepository" as UR
 
 == Дашборд администратора ==
 
-Admin -> GUI : Открыть аналитику
+Admin -> GUI : Открыть аналитику\n(выбор периода from/to)
 GUI -> AC : GET /api/analytics/admin/dashboard?from=&to=
+AC -> AC : @PreAuthorize(ADMIN)
 AC -> AU : getAdminDashboard(start, end)
-AU -> TR : countActiveByDateRange(start, end)
+
+AU -> TR : countActiveBySessionDateRange(start, end)
 AU <-- TR : totalTickets
-AU -> TR : countByStatusAndDateRange(PAID, start, end)
+AU -> TR : countByStatusAndSessionDateRange(PAID, start, end)
 AU <-- TR : paidTickets
-AU -> TR : sumRevenueByDateRange(start, end)
+AU -> TR : sumRevenueBySessionDateRange(start, end)
 AU <-- TR : totalRevenue
-AU -> TR : findActiveByDateRange(start, end)
+AU -> TR : findActiveBySessionDateRange(start, end)
 AU <-- TR : activeTickets
+
+AU -> SR : findByStartTimeBetweenOrderByStartTime(start, end)
+AU <-- SR : sessions
 AU -> HR : findAll()
 AU <-- HR : halls
-note right : Вычисление загрузки залов\nи топ-5 фильмов
-AC <-- AU : Map<String, Object>
+note right : Вычисление загрузки залов:\ntickets / (sessions * totalSeats) * 100%
+
+AU -> MR : findById() для каждого фильма
+AU <-- MR : movies
+note right : Топ-5 фильмов по количеству\nпроданных билетов + выручка
+
+AC <-- AU : Map (sales, hallOccupancy,\ntopMovies, salesByDay)
 GUI <-- AC : 200 OK + dashboard data
 Admin <-- GUI : Дашборд с метриками
 
 == Статистика кассира за смену ==
 
-actor "Кассир" as Cashier
-Cashier -> GUI : Открыть статистику
+Cashier -> GUI : Открыть статистику смены
 GUI -> AC : GET /api/analytics/cashier/shift
-AC -> AU : getCashierShiftStats(todayStart, todayEnd)
-AU -> TR : countByStatusAndDateRange(...)
-AU <-- TR : counts
-AU -> TR : sumRevenueByDateRange(...)
+AC -> AC : @PreAuthorize(ADMIN|CASHIER)
+AC -> AU : getCashierShiftStats(todayStart, todayEnd, principal.getName())
+
+AU -> UR : findByUsernameAndActive(username, true)
+AU <-- UR : cashier (User)
+AU -> TR : countActiveBySoldByAndSessionDateRange(cashierId, start, end)
+AU <-- TR : totalTickets
+AU -> TR : countByStatusAndSoldByAndSessionDateRange(PAID, cashierId, ...)
+AU <-- TR : paidTickets
+AU -> TR : sumRevenueBySoldByAndSessionDateRange(cashierId, ...)
 AU <-- TR : revenue
-AC <-- AU : Map<String, Object>
+note right : Персональная статистика:\nтолько билеты, проданные\nэтим кассиром (soldBy)
+
+AC <-- AU : Map (totalTickets, paidTickets,\nbookedTickets, cancelledTickets,\nrevenue, shiftDate, cashierName)
 GUI <-- AC : 200 OK + shift stats
 Cashier <-- GUI : Статистика за смену
 
 == Персональная статистика клиента ==
 
-actor "Клиент" as Client
 Client -> GUI : Открыть мою статистику
 GUI -> AC : GET /api/analytics/client/stats
-AC -> AU : getClientStats(username)
+AC -> AC : @PreAuthorize(CLIENT)
+AC -> AU : getClientStats(principal.getName())
+
+AU -> UR : findByUsernameAndActive(username, true)
+AU <-- UR : user
 AU -> TR : findByUserIdOrderByCreatedAtDesc(userId)
 AU <-- TR : tickets
-note right : Подсчёт: всего билетов,\nпотрачено, любимые фильмы,\nпосещения по месяцам
-AC <-- AU : Map<String, Object>
+note right : Подсчёт:\n- всего билетов\n- активных (не отменённых, на будущие сеансы)\n- потрачено (сумма оплаченных)\n- топ-3 любимых фильма\n- посещения по месяцам
+
+AC <-- AU : Map (totalTickets, activeTickets,\ntotalSpent, favoriteMovies,\nvisitsByMonth)
 GUI <-- AC : 200 OK + client stats
 Client <-- GUI : Персональная статистика
 

@@ -4,27 +4,42 @@ skinparam monochrome true
 skinparam shadowing false
 skinparam defaultFontSize 10
 
-node "Клиент (Windows)" as client {
-  artifact "cinema-client.jar"
-  component "JavaFX 21"
+node "Рабочая станция (Windows)" as client {
+  artifact "cinema-gui.jar" as gui_jar
+  component "JavaFX 21" as jfx
+  component "java.net.http\nHttpClient" as httpclient
+  component "JDK 21" as client_jdk
+
+  gui_jar --> jfx
+  gui_jar --> httpclient
 }
 
 node "Сервер приложений" as server {
-  artifact "cinema-api.jar"
-  component "Spring Boot 3.4"
-  component "Tomcat"
+  artifact "cinema-api.jar" as api_jar
+  component "Spring Boot 3.5.6" as spring
+  component "Embedded Tomcat" as tomcat
+  component "Spring Security\n(Session-based auth)" as security
+  component "Hibernate ORM\n(ddl-auto=update)" as hibernate
+  component "JDK 21" as server_jdk
+
+  api_jar --> spring
+  spring --> tomcat
+  spring --> security
+  spring --> hibernate
 }
 
-node "Сервер БД" as db {
-  database "SQL Server" {
-    [cinema_db]
+node "Docker Host" as docker {
+  node "Docker Container\n(mssql-cinema)" as container {
+    database "SQL Server 2022\nExpress Edition" as sqlserver {
+      [cinema_db\n(5 tables)]
+    }
   }
 }
 
-cloud "Сеть (LAN)" as network
+cloud "Локальная сеть" as network
 
-client -down-> network : HTTP
-network -down-> server : Port 8080
-server -down-> db : JDBC\nPort 3306
+client -down-> network : HTTP (REST API)
+network -down-> server : Port 8084\n(JSESSIONID cookie)
+server -down-> docker : JDBC\nPort 1433\nsa / Strong!Passw0rd
 
 @enduml

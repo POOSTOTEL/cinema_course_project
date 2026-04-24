@@ -8,58 +8,60 @@ skinparam defaultFontSize 10
 entity "users" as users {
   **id** : BINARY(16) <<PK>>
   ==
-  username : VARCHAR(50) <<UK>>
-  password : VARCHAR(255)
-  full_name : VARCHAR(100)
-  email : VARCHAR(100)
-  phone : VARCHAR(20)
-  role : VARCHAR(20)
-  active : BOOLEAN
-  created_at : TIMESTAMP
-  updated_at : TIMESTAMP
+  username : VARCHAR(255) <<UK, NN>>
+  password : VARCHAR(255) <<NN>>
+  full_name : VARCHAR(255) <<NN>>
+  email : VARCHAR(255)
+  phone : VARCHAR(255)
+  role : VARCHAR(255) <<NN>> (ADMIN|CASHIER|CLIENT)
+  active : BIT <<NN>> (default: 1)
+  created_at : DATETIME2 <<NN>>
+  updated_at : DATETIME2 <<NN>>
 }
 
 entity "movies" as movies {
   **id** : BINARY(16) <<PK>>
   ==
-  title : VARCHAR(255) <<UK>>
-  duration : INT
+  title : VARCHAR(255) <<NN>>
+  duration : INT <<NN>> (minutes)
 }
 
 entity "halls" as halls {
   **id** : BINARY(16) <<PK>>
   ==
-  name : VARCHAR(100) <<UK>>
-  rows : INT
-  seats_per_row : INT
+  name : VARCHAR(255) <<NN>>
+  row_count : INT <<NN>>
+  seats_per_row : INT <<NN>>
 }
 
 entity "sessions" as sessions {
   **id** : BINARY(16) <<PK>>
   ==
-  movie_id : BINARY(16) <<FK>>
-  hall_id : BINARY(16) <<FK>>
-  start_time : TIMESTAMP
-  ticket_price : DECIMAL(10,2)
+  movie_id : BINARY(16) <<FK, NN>>
+  hall_id : BINARY(16) <<FK, NN>>
+  start_time : DATETIME2 <<NN>>
+  ticket_price : DECIMAL(10,2) <<NN>>
 }
 
 entity "tickets" as tickets {
   **id** : BINARY(16) <<PK>>
   ==
-  session_id : BINARY(16) <<FK>>
+  session_id : BINARY(16) <<FK, NN>>
   user_id : BINARY(16) <<FK>>
-  client_name : VARCHAR(100)
-  client_phone : VARCHAR(20)
-  seat_row : INT
-  seat_number : INT
-  status : VARCHAR(20)
-  created_at : TIMESTAMP
-  updated_at : TIMESTAMP
+  sold_by_id : BINARY(16) <<FK>>
+  client_name : VARCHAR(255) <<NN>>
+  client_phone : VARCHAR(50) <<NN>>
+  seat_row : INT <<NN>>
+  seat_number : INT <<NN>>
+  status : VARCHAR(255) <<NN>> (BOOKED|PAID|CANCELLED)
+  created_at : DATETIME2 <<NN>>
+  updated_at : DATETIME2 <<NN>>
 }
 
-movies ||--o{ sessions
-halls ||--o{ sessions
-sessions ||--o{ tickets
-users ||--o{ tickets
+movies ||--o{ sessions : "movie_id\n(ON DELETE CASCADE)"
+halls ||--o{ sessions : "hall_id\n(ON DELETE CASCADE)"
+sessions ||--o{ tickets : "session_id\n(ON DELETE CASCADE)"
+users |o--o{ tickets : "user_id\n(owner)"
+users |o--o{ tickets : "sold_by_id\n(cashier)"
 
 @enduml
