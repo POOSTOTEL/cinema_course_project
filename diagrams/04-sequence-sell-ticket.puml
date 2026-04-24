@@ -1,0 +1,127 @@
+@startuml Sequence Diagram - Sell Ticket
+
+autonumber
+skinparam monochrome true
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam defaultFontSize 10
+
+actor "Кассир" as cashier
+participant "GUI" as gui
+participant "ApiService" as api
+participant "Controller" as ctrl
+participant "UseCase" as uc
+participant "Repository" as repo
+database "Database" as db
+
+cashier -> gui : Открывает экран продажи
+activate gui
+
+gui -> api : getAllMovies()
+activate api
+api -> ctrl : GET /api/movies
+activate ctrl
+ctrl --> api : List<MovieDto>
+deactivate ctrl
+api --> gui : List<Movie>
+deactivate api
+
+cashier -> gui : Выбирает фильм
+
+gui -> api : getAllSessions()
+activate api
+api -> ctrl : GET /api/sessions
+activate ctrl
+ctrl --> api : List<SessionDto>
+deactivate ctrl
+api --> gui : List<Session>
+deactivate api
+
+cashier -> gui : Выбирает сеанс
+
+gui -> api : getOccupiedSeats(sessionId)
+activate api
+api -> ctrl : GET /api/tickets/occupied-seats/{id}
+activate ctrl
+ctrl -> uc : getOccupiedSeats(sessionId)
+activate uc
+uc -> repo : findBySessionId(sessionId)
+activate repo
+repo -> db : SELECT * FROM tickets
+db --> repo : List<Ticket>
+deactivate db
+repo --> uc : List<Ticket>
+deactivate repo
+uc --> ctrl : List<String>
+deactivate uc
+ctrl --> api : List<String>
+deactivate ctrl
+api --> gui : List<String>
+deactivate api
+
+gui -> gui : Генерирует карту мест
+
+cashier -> gui : Выбирает место
+cashier -> gui : Вводит данные клиента
+
+gui -> gui : Валидация формы
+
+cashier -> gui : Создать билет
+
+gui -> api : createTicket(...)
+activate api
+api -> ctrl : POST /api/tickets
+activate ctrl
+
+ctrl -> ctrl : @PreAuthorize
+
+ctrl -> uc : createTicket(request)
+activate uc
+
+uc -> repo : findBySessionId(sessionId)
+activate repo
+repo -> db : SELECT
+db --> repo : Session
+repo --> uc : Session
+deactivate repo
+
+uc -> uc : validate(ticket)
+
+uc -> repo : findBySessionAndSeat(...)
+activate repo
+repo -> db : SELECT
+db --> repo : Optional<Ticket>
+repo --> uc : Optional.empty()
+deactivate repo
+
+alt Место свободно
+  uc -> repo : save(ticket)
+  activate repo
+  repo -> db : INSERT
+  db --> repo : Ticket
+  repo --> uc : Ticket
+  deactivate repo
+  
+  uc --> ctrl : TicketDto
+  deactivate uc
+  ctrl --> api : HTTP 200
+  deactivate ctrl
+  api --> gui : Ticket
+  deactivate api
+  
+  gui --> cashier : Успех
+  
+else Место занято
+  uc --> ctrl : Exception
+  deactivate uc
+  ctrl --> api : HTTP 400
+  deactivate ctrl
+  api --> gui : Error
+  deactivate api
+  
+  gui --> cashier : Ошибка
+end
+
+deactivate gui
+
+@enduml

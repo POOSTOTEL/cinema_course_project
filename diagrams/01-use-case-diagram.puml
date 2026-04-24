@@ -1,0 +1,121 @@
+@startuml Use Case Diagram - Cinema Management System
+
+left to right direction
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontSize 11
+
+actor "Администратор" as Admin
+actor "Кассир" as Cashier
+actor "Клиент" as Client
+
+rectangle "Система управления кинотеатром" {
+
+  package "Аутентификация" {
+    usecase (Авторизация) as UC00
+    usecase (Регистрация) as UC01
+    usecase (Просмотр профиля) as UC02
+  }
+
+  package "Управление пользователями" {
+    usecase (Создать пользователя) as UC03
+    usecase (Редактировать пользователя) as UC04
+    usecase (Изменить пароль) as UC05
+    usecase (Деактивировать пользователя) as UC06
+    usecase (Просмотр пользователей) as UC07
+  }
+
+  package "Управление фильмами" {
+    usecase (Создать фильм) as UC08
+    usecase (Редактировать фильм) as UC09
+    usecase (Удалить фильм) as UC10
+    usecase (Просмотр фильмов) as UC11
+  }
+
+  package "Управление залами" {
+    usecase (Создать зал) as UC12
+    usecase (Редактировать зал) as UC13
+    usecase (Удалить зал) as UC14
+    usecase (Просмотр залов) as UC15
+  }
+
+  package "Управление сеансами" {
+    usecase (Создать сеанс) as UC16
+    usecase (Редактировать сеанс) as UC17
+    usecase (Удалить сеанс) as UC18
+    usecase (Просмотр сеансов) as UC19
+  }
+
+  package "Управление билетами" {
+    usecase (Продать билет) as UC20
+    usecase (Изменить статус билета) as UC21
+    usecase (Просмотр всех билетов) as UC22
+    usecase (Просмотр билетов сеанса) as UC23
+    usecase (Удалить билет) as UC24
+    usecase (Просмотр занятых мест) as UC25
+  }
+
+  package "Клиентские функции" {
+    usecase (Просмотр афиши) as UC26
+    usecase (Забронировать билет) as UC27
+    usecase (Мои билеты) as UC28
+    usecase (Отменить бронирование) as UC29
+  }
+
+  package "Аналитика" {
+    usecase (Дашборд администратора) as UC30
+    usecase (Статистика за смену) as UC31
+    usecase (Персональная статистика) as UC32
+  }
+}
+
+Admin --> UC00
+Admin --> UC02
+Admin --> UC03
+Admin --> UC04
+Admin --> UC05
+Admin --> UC06
+Admin --> UC07
+Admin --> UC08
+Admin --> UC09
+Admin --> UC10
+Admin --> UC11
+Admin --> UC12
+Admin --> UC13
+Admin --> UC14
+Admin --> UC15
+Admin --> UC16
+Admin --> UC17
+Admin --> UC18
+Admin --> UC19
+Admin --> UC20
+Admin --> UC21
+Admin --> UC22
+Admin --> UC23
+Admin --> UC24
+Admin --> UC25
+Admin --> UC30
+Admin --> UC31
+
+Cashier --> UC00
+Cashier --> UC02
+Cashier --> UC11
+Cashier --> UC15
+Cashier --> UC19
+Cashier --> UC20
+Cashier --> UC21
+Cashier --> UC22
+Cashier --> UC23
+Cashier --> UC25
+Cashier --> UC31
+
+Client --> UC00
+Client --> UC01
+Client --> UC02
+Client --> UC26
+Client --> UC27
+Client --> UC28
+Client --> UC29
+Client --> UC32
+
+@enduml

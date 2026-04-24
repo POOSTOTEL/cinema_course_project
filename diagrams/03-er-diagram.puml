@@ -1,0 +1,65 @@
+@startuml ER Diagram - Cinema Database
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam linetype ortho
+skinparam defaultFontSize 10
+
+entity "users" as users {
+  **id** : BINARY(16) <<PK>>
+  ==
+  username : VARCHAR(50) <<UK>>
+  password : VARCHAR(255)
+  full_name : VARCHAR(100)
+  email : VARCHAR(100)
+  phone : VARCHAR(20)
+  role : VARCHAR(20)
+  active : BOOLEAN
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+entity "movies" as movies {
+  **id** : BINARY(16) <<PK>>
+  ==
+  title : VARCHAR(255) <<UK>>
+  duration : INT
+}
+
+entity "halls" as halls {
+  **id** : BINARY(16) <<PK>>
+  ==
+  name : VARCHAR(100) <<UK>>
+  rows : INT
+  seats_per_row : INT
+}
+
+entity "sessions" as sessions {
+  **id** : BINARY(16) <<PK>>
+  ==
+  movie_id : BINARY(16) <<FK>>
+  hall_id : BINARY(16) <<FK>>
+  start_time : TIMESTAMP
+  ticket_price : DECIMAL(10,2)
+}
+
+entity "tickets" as tickets {
+  **id** : BINARY(16) <<PK>>
+  ==
+  session_id : BINARY(16) <<FK>>
+  user_id : BINARY(16) <<FK>>
+  client_name : VARCHAR(100)
+  client_phone : VARCHAR(20)
+  seat_row : INT
+  seat_number : INT
+  status : VARCHAR(20)
+  created_at : TIMESTAMP
+  updated_at : TIMESTAMP
+}
+
+movies ||--o{ sessions
+halls ||--o{ sessions
+sessions ||--o{ tickets
+users ||--o{ tickets
+
+@enduml

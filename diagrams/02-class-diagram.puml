@@ -1,0 +1,179 @@
+@startuml Class Diagram - Cinema Management System
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam classAttributeIconSize 0
+skinparam defaultFontSize 10
+
+enum Role {
+  ADMIN
+  CASHIER
+  CLIENT
+}
+
+enum TicketStatus {
+  BOOKED
+  PAID
+  CANCELLED
+}
+
+class User {
+  - id: UUID
+  - username: String
+  - password: String
+  - fullName: String
+  - email: String
+  - phone: String
+  - role: Role
+  - active: boolean
+  - createdAt: LocalDateTime
+  - updatedAt: LocalDateTime
+  --
+  + getters/setters()
+}
+
+class Movie {
+  - id: UUID
+  - title: String
+  - duration: int
+  --
+  + getters/setters()
+}
+
+class Hall {
+  - id: UUID
+  - name: String
+  - rows: int
+  - seatsPerRow: int
+  --
+  + getters/setters()
+  + getTotalSeats(): int
+}
+
+class Session {
+  - id: UUID
+  - hall: Hall
+  - movie: Movie
+  - startTime: LocalDateTime
+  - ticketPrice: BigDecimal
+  --
+  + getters/setters()
+  + getEndTime(): LocalDateTime
+}
+
+class Ticket {
+  - id: UUID
+  - session: Session
+  - user: User
+  - clientName: String
+  - clientPhone: String
+  - seatRow: int
+  - seatNumber: int
+  - status: TicketStatus
+  - createdAt: LocalDateTime
+  - updatedAt: LocalDateTime
+  --
+  + getters/setters()
+}
+
+interface ValidationStrategy<T> {
+  + validate(entity: T): void
+  + supports(entity: Object): boolean
+}
+
+class ValidationContext {
+  - strategies: List<ValidationStrategy<?>>
+  --
+  + validate(entity: T): void
+}
+
+class UserValidationStrategy {
+  + validate(user: User): void
+}
+
+class SessionValidationStrategy {
+  + validate(session: Session): void
+}
+
+class TicketValidationStrategy {
+  + validate(ticket: Ticket): void
+}
+
+class ManageMoviesUseCase {
+  - movieRepository: MovieRepository
+  - sessionRepository: SessionRepository
+  - ticketRepository: TicketRepository
+  --
+  + getAllMovies(): List<MovieDto>
+  + createMovie(title, duration): MovieDto
+  + updateMovie(id, ...): MovieDto
+  + deleteMovie(id): void
+}
+
+class ManageSessionsUseCase {
+  - sessionRepository: SessionRepository
+  - hallRepository: HallRepository
+  - movieRepository: MovieRepository
+  - validationContext: ValidationContext
+  --
+  + getAllSessions(): List<SessionDto>
+  + createSession(...): SessionDto
+  + updateSession(...): SessionDto
+  + deleteSession(id): void
+  - checkTimeConflicts(...): void
+}
+
+class ManageTicketsUseCase {
+  - ticketRepository: TicketRepository
+  - sessionRepository: SessionRepository
+  - userRepository: UserRepository
+  - validationContext: ValidationContext
+  --
+  + getAllTickets(): List<TicketDto>
+  + createTicket(..., username): TicketDto
+  + getTicketsByUsername(username): List<TicketDto>
+  + updateTicketStatus(id, status): TicketDto
+  + getOccupiedSeats(sessionId): List<String>
+}
+
+class AnalyticsUseCase {
+  - ticketRepository: TicketRepository
+  - sessionRepository: SessionRepository
+  - hallRepository: HallRepository
+  - movieRepository: MovieRepository
+  - userRepository: UserRepository
+  --
+  + getAdminDashboard(start, end): Map
+  + getCashierShiftStats(start, end): Map
+  + getClientStats(username): Map
+}
+
+User "1" *-- "1" Role
+Ticket "1" *-- "1" TicketStatus
+
+Movie "1" <-- "0..*" Session
+Hall "1" <-- "0..*" Session
+Session "1" <-- "0..*" Ticket
+User "0..1" <-- "0..*" Ticket
+
+ValidationContext o--> "0..*" ValidationStrategy
+UserValidationStrategy ..|> ValidationStrategy
+SessionValidationStrategy ..|> ValidationStrategy
+TicketValidationStrategy ..|> ValidationStrategy
+
+ManageMoviesUseCase ..> Movie
+ManageSessionsUseCase ..> Session
+ManageSessionsUseCase ..> Movie
+ManageSessionsUseCase ..> Hall
+ManageSessionsUseCase ..> ValidationContext
+ManageTicketsUseCase ..> Ticket
+ManageTicketsUseCase ..> Session
+ManageTicketsUseCase ..> User
+ManageTicketsUseCase ..> ValidationContext
+AnalyticsUseCase ..> Ticket
+AnalyticsUseCase ..> Session
+AnalyticsUseCase ..> Hall
+AnalyticsUseCase ..> Movie
+AnalyticsUseCase ..> User
+
+@enduml

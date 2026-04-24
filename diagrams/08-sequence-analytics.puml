@@ -1,0 +1,62 @@
+@startuml Sequence Diagram - Analytics Module
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontSize 11
+
+actor "Администратор" as Admin
+participant "GUI" as GUI
+participant "AnalyticsController" as AC
+participant "AnalyticsUseCase" as AU
+participant "TicketRepository" as TR
+participant "SessionRepository" as SR
+participant "HallRepository" as HR
+
+== Дашборд администратора ==
+
+Admin -> GUI : Открыть аналитику
+GUI -> AC : GET /api/analytics/admin/dashboard?from=&to=
+AC -> AU : getAdminDashboard(start, end)
+AU -> TR : countActiveByDateRange(start, end)
+AU <-- TR : totalTickets
+AU -> TR : countByStatusAndDateRange(PAID, start, end)
+AU <-- TR : paidTickets
+AU -> TR : sumRevenueByDateRange(start, end)
+AU <-- TR : totalRevenue
+AU -> TR : findActiveByDateRange(start, end)
+AU <-- TR : activeTickets
+AU -> HR : findAll()
+AU <-- HR : halls
+note right : Вычисление загрузки залов\nи топ-5 фильмов
+AC <-- AU : Map<String, Object>
+GUI <-- AC : 200 OK + dashboard data
+Admin <-- GUI : Дашборд с метриками
+
+== Статистика кассира за смену ==
+
+actor "Кассир" as Cashier
+Cashier -> GUI : Открыть статистику
+GUI -> AC : GET /api/analytics/cashier/shift
+AC -> AU : getCashierShiftStats(todayStart, todayEnd)
+AU -> TR : countByStatusAndDateRange(...)
+AU <-- TR : counts
+AU -> TR : sumRevenueByDateRange(...)
+AU <-- TR : revenue
+AC <-- AU : Map<String, Object>
+GUI <-- AC : 200 OK + shift stats
+Cashier <-- GUI : Статистика за смену
+
+== Персональная статистика клиента ==
+
+actor "Клиент" as Client
+Client -> GUI : Открыть мою статистику
+GUI -> AC : GET /api/analytics/client/stats
+AC -> AU : getClientStats(username)
+AU -> TR : findByUserIdOrderByCreatedAtDesc(userId)
+AU <-- TR : tickets
+note right : Подсчёт: всего билетов,\nпотрачено, любимые фильмы,\nпосещения по месяцам
+AC <-- AU : Map<String, Object>
+GUI <-- AC : 200 OK + client stats
+Client <-- GUI : Персональная статистика
+
+@enduml

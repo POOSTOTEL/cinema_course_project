@@ -1,0 +1,53 @@
+@startuml Component Diagram - Cinema System
+
+skinparam componentStyle rectangle
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontSize 10
+
+package "Client (JavaFX)" {
+  [GUI Screens]
+  [Navigation Controller]
+  [API Service]
+  [Models]
+}
+
+package "Server (Spring Boot)" {
+  [REST Controllers]
+  [Use Cases]
+  [Validators]
+  [Repositories]
+  [Entities]
+  [Security]
+}
+
+database "SQL Server" {
+  [users]
+  [movies]
+  [halls]
+  [sessions]
+  [tickets]
+}
+
+cloud "HTTP/REST" as http
+
+[GUI Screens] --> [Navigation Controller]
+[GUI Screens] --> [API Service]
+[GUI Screens] --> [Models]
+[API Service] --> http
+
+http --> [REST Controllers]
+
+[REST Controllers] --> [Security]
+[REST Controllers] --> [Use Cases]
+[Use Cases] --> [Validators]
+[Use Cases] --> [Repositories]
+[Repositories] --> [Entities]
+
+[Entities] --> [users]
+[Entities] --> [movies]
+[Entities] --> [halls]
+[Entities] --> [sessions]
+[Entities] --> [tickets]
+
+@enduml

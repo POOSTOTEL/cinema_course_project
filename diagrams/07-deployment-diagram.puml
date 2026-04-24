@@ -1,0 +1,30 @@
+@startuml Deployment Diagram - Cinema Infrastructure
+
+skinparam monochrome true
+skinparam shadowing false
+skinparam defaultFontSize 10
+
+node "Клиент (Windows)" as client {
+  artifact "cinema-client.jar"
+  component "JavaFX 21"
+}
+
+node "Сервер приложений" as server {
+  artifact "cinema-api.jar"
+  component "Spring Boot 3.4"
+  component "Tomcat"
+}
+
+node "Сервер БД" as db {
+  database "SQL Server" {
+    [cinema_db]
+  }
+}
+
+cloud "Сеть (LAN)" as network
+
+client -down-> network : HTTP
+network -down-> server : Port 8080
+server -down-> db : JDBC\nPort 3306
+
+@enduml
